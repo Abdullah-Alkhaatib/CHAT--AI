@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
 import { registerUser } from "../../services/auth.service";
@@ -52,9 +53,17 @@ const Register = () => {
 
             navigate("/chat");
         } catch (error) {
-            setError(
-                "Registration failed. Please try again."
-            );
+            const serverMessage = axios.isAxiosError(error)
+                ? error.response?.data?.message
+                : undefined;
+
+            if (typeof serverMessage === "string" && /already (registered|exists)|email.*(taken|exists)/i.test(serverMessage)) {
+                setError("This email is already registered. Please log in or use another email.");
+            } else if (typeof serverMessage === "string") {
+                setError(serverMessage);
+            } else {
+                setError("Registration failed. Please try again.");
+            }
         } finally {
             setLoading(false);
         }
