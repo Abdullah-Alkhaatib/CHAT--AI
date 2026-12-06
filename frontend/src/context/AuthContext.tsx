@@ -7,6 +7,7 @@ import {
 } from "react";
 
 import { User } from "../types/auth.types";
+import { refreshToken as refreshAccessToken } from "../services/auth.service";
 
 interface AuthContextType {
     user: User | null;
@@ -46,35 +47,51 @@ export const AuthProvider = ({
     // ==========================================
 
     useEffect(() => {
-        try {
-            // `token` was an unused legacy duplicate; keep `accessToken` canonical.
-            localStorage.removeItem("token");
+        const restoreSession = async () => {
+            try {
+                localStorage.removeItem("token");
 
-            const storedUser =
-                localStorage.getItem("user");
+                const storedUser = localStorage.getItem("user");
+                let storedAccessToken = localStorage.getItem("accessToken");
+                const storedRefreshToken = localStorage.getItem("refreshToken");
 
-            const storedAccessToken =
-                localStorage.getItem("accessToken");
+                if (!storedUser || !storedAccessToken || !storedRefreshToken) {
+                    throw new Error("Saved session is incomplete");
+                }
 
-            if (storedUser) {
-                setUser(JSON.parse(storedUser));
-            }
+                const userData = JSON.parse(storedUser) as User;
+                const readExpiry = (token: string) => {
+                    const encoded = token.split(".")[1];
+                    if (!encoded) throw new Error("Invalid token");
+                    const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+                    const payload = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+                    return typeof payload.exp === "number" ? payload.exp * 1000 : 0;
+                };
 
-            if (storedAccessToken) {
+                if (readExpiry(storedRefreshToken) <= Date.now()) {
+                    throw new Error("Refresh token expired");
+                }
+
+                if (readExpiry(storedAccessToken) <= Date.now() + 10000) {
+                    const response = await refreshAccessToken(storedRefreshToken);
+                    storedAccessToken = response.data.accessToken;
+                    localStorage.setItem("accessToken", storedAccessToken);
+                }
+
+                setUser(userData);
                 setAccessToken(storedAccessToken);
+            } catch {
+                localStorage.removeItem("user");
+                localStorage.removeItem("accessToken");
+                localStorage.removeItem("refreshToken");
+                setUser(null);
+                setAccessToken(null);
+            } finally {
+                setLoading(false);
             }
-        } catch (error) {
-            console.error(
-                "Failed to restore authentication:",
-                error
-            );
+        };
 
-            localStorage.removeItem("user");
-            localStorage.removeItem("accessToken");
-            localStorage.removeItem("refreshToken");
-        } finally {
-            setLoading(false);
-        }
+        void restoreSession();
     }, []);
 
     // ==========================================
