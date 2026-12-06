@@ -47,6 +47,9 @@ export const AuthProvider = ({
 
     useEffect(() => {
         try {
+            // `token` was an unused legacy duplicate; keep `accessToken` canonical.
+            localStorage.removeItem("token");
+
             const storedUser =
                 localStorage.getItem("user");
 
@@ -110,6 +113,7 @@ export const AuthProvider = ({
         localStorage.removeItem("user");
         localStorage.removeItem("accessToken");
         localStorage.removeItem("refreshToken");
+        localStorage.removeItem("token");
 
         Object.keys(localStorage).forEach((key) => {
             if (key.startsWith("chat-active-id") || key.startsWith("chat-sessions")) {

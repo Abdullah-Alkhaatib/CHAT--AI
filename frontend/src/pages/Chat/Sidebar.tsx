@@ -66,6 +66,15 @@ const Sidebar = ({
     const [editingTitle, setEditingTitle] =
         useState("");
 
+    const [chatToDelete, setChatToDelete] =
+        useState<ChatSessionSummary | null>(null);
+
+    const [openChatMenuId, setOpenChatMenuId] =
+        useState<string | null>(null);
+
+    const deleteCancelRef =
+        useRef<HTMLButtonElement | null>(null);
+
     const editInputRef =
         useRef<HTMLInputElement | null>(null);
 
@@ -87,6 +96,18 @@ const Sidebar = ({
 
         setEditingTitle(session.title);
     };
+
+    useEffect(() => {
+        if (!chatToDelete) return;
+
+        deleteCancelRef.current?.focus();
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") setChatToDelete(null);
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [chatToDelete]);
 
     const handleCancelEdit = () => {
         setEditingChatId(null);
@@ -145,17 +166,17 @@ const Sidebar = ({
 
     return (
         <aside
-            className={`sidebar ${
-                !isOpen
+            className={`sidebar ${!isOpen
                     ? "sidebar-closed"
                     : ""
-            }`}
+                }`}
         >
 
             {/* =================================================
                 HEADER
             ================================================= */}
 
+            <div className="sidebar-brand"><span aria-hidden="true">✦</span> AI Chat</div>
             <div className="sidebar-header">
 
                 <button
@@ -221,12 +242,11 @@ const Sidebar = ({
 
                             <div
                                 key={session.id}
-                                className={`sidebar-chat-row ${
-                                    session.id ===
-                                    activeChatId
+                                className={`sidebar-chat-row ${session.id ===
+                                        activeChatId
                                         ? "sidebar-chat-row-active"
                                         : ""
-                                }`}
+                                    }`}
                             >
 
                                 {/* =================================================
@@ -234,7 +254,7 @@ const Sidebar = ({
                                 ================================================= */}
 
                                 {editingChatId ===
-                                session.id ? (
+                                    session.id ? (
 
                                     <form
                                         className="sidebar-edit-form"
@@ -340,12 +360,11 @@ const Sidebar = ({
                                     <>
                                         <button
                                             type="button"
-                                            className={`sidebar-chat-item ${
-                                                session.id ===
-                                                activeChatId
+                                            className={`sidebar-chat-item ${session.id ===
+                                                    activeChatId
                                                     ? "sidebar-chat-item-active"
                                                     : ""
-                                            }`}
+                                                }`}
                                             onClick={() =>
                                                 onSelectChat(
                                                     session.id
@@ -361,86 +380,33 @@ const Sidebar = ({
 
                                         </button>
 
-
-                                        {/* =================================================
-                                            EDIT BUTTON
-                                        ================================================= */}
-
-                                        <button
-                                            type="button"
-                                            className="sidebar-edit-chat-button"
-                                            onClick={(
-                                                event
-                                            ) =>
-                                                handleStartEdit(
-                                                    event,
-                                                    session
-                                                )
-                                            }
-                                            title="Edit chat"
-                                            aria-label={`Edit ${session.title}`}
-                                        >
-
-                                            <svg
-                                                width="16"
-                                                height="16"
-                                                viewBox="0 0 24 24"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                strokeWidth="2"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
+                                        <div className={`sidebar-chat-menu-wrap ${openChatMenuId === session.id ? "is-open" : ""}`}>
+                                            <button
+                                                type="button"
+                                                className="sidebar-chat-menu-trigger"
+                                                aria-label={`More options for ${session.title}`}
+                                                aria-haspopup="menu"
+                                                aria-expanded={openChatMenuId === session.id}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    setOpenChatMenuId(openChatMenuId === session.id ? null : session.id);
+                                                }}
                                             >
-                                                <path d="M12 20h9" />
-
-                                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                                            </svg>
-
-                                        </button>
-
-
-                                        {/* =================================================
-                                            DELETE BUTTON
-                                        ================================================= */}
-
-                                        <button
-                                            type="button"
-                                            className="sidebar-delete-chat-button"
-                                            onClick={(
-                                                event
-                                            ) => {
-                                                event.stopPropagation();
-
-                                                onDeleteChat(
-                                                    session.id
-                                                );
-                                            }}
-                                            title="Delete chat"
-                                            aria-label={`Delete ${session.title}`}
-                                        >
-
-                                            <svg
-                                                width="16"
-                                                height="16"
-                                                viewBox="0 0 24 24"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                strokeWidth="2"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                            >
-                                                <polyline points="3 6 5 6 21 6" />
-
-                                                <path d="M19 6l-1 14H6L5 6" />
-
-                                                <path d="M10 11v5" />
-
-                                                <path d="M14 11v5" />
-
-                                                <path d="M9 6V4h6v2" />
-                                            </svg>
-
-                                        </button>
+                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                    <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
+                                                </svg>
+                                            </button>
+                                            {openChatMenuId === session.id && (
+                                                <div className="sidebar-chat-menu" role="menu" onClick={(event) => event.stopPropagation()}>
+                                                    <button type="button" role="menuitem" onClick={(event) => { handleStartEdit(event, session); setOpenChatMenuId(null); }}>
+                                                        <span aria-hidden="true">✎</span> Edit
+                                                    </button>
+                                                    <button type="button" role="menuitem" className="sidebar-chat-menu-delete" onClick={() => { setChatToDelete(session); setOpenChatMenuId(null); }}>
+                                                        <span aria-hidden="true">⌫</span> Delete
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
 
                                     </>
 
@@ -455,6 +421,24 @@ const Sidebar = ({
 
             </div>
 
+
+            {chatToDelete && (
+                <div
+                    className="delete-dialog-backdrop"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setChatToDelete(null);
+                    }}
+                >
+                    <section className="delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+                        <h2 id="delete-dialog-title">Delete this chat?</h2>
+                        <p id="delete-dialog-description"><strong>“{chatToDelete.title}”</strong> will be permanently deleted. This action can’t be undone.</p>
+                        <div className="delete-dialog-actions">
+                            <button ref={deleteCancelRef} type="button" className="delete-dialog-cancel" onClick={() => setChatToDelete(null)}>Cancel</button>
+                            <button type="button" className="delete-dialog-confirm" onClick={() => { onDeleteChat(chatToDelete.id); setChatToDelete(null); }}>Delete chat</button>
+                        </div>
+                    </section>
+                </div>
+            )}
 
             {/* =================================================
                 FOOTER

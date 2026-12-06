@@ -11,3 +11,31 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+:root {
+  color-scheme: dark;
+  --canvas: #110f1a;
+  --panel: #191625;
+  --surface: #211d30;
+  --line: #373049;
+  --ink: #f4efff;
+  --muted: #b3a9c7;
+  --accent: #c8afff;
+  --tint: #2d2245;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

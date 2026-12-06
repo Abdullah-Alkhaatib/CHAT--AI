@@ -66,6 +66,7 @@ const Register = () => {
             <div className="register-container">
 
                 <div className="register-header">
+                    <a href="/" className="register-brand"><span aria-hidden="true">✦</span> AI Chat</a>
 
                     <h1 className="register-title">
                         Create Account
@@ -84,12 +85,14 @@ const Register = () => {
 
                     <div className="register-field">
 
-                        <label className="register-label">
+                        <label className="register-label" htmlFor="register-name">
                             Name
                         </label>
 
                         <input
                             className="register-input"
+                            id="register-name"
+                            autoComplete="name"
                             type="text"
                             value={name}
                             onChange={(event) =>
@@ -103,12 +106,14 @@ const Register = () => {
 
                     <div className="register-field">
 
-                        <label className="register-label">
+                        <label className="register-label" htmlFor="register-email">
                             Email
                         </label>
 
                         <input
                             className="register-input"
+                            id="register-email"
+                            autoComplete="email"
                             type="email"
                             value={email}
                             onChange={(event) =>
@@ -122,12 +127,14 @@ const Register = () => {
 
                     <div className="register-field">
 
-                        <label className="register-label">
+                        <label className="register-label" htmlFor="register-password">
                             Password
                         </label>
 
                         <input
                             className="register-input"
+                            id="register-password"
+                            autoComplete="new-password"
                             type="password"
                             value={password}
                             onChange={(event) =>

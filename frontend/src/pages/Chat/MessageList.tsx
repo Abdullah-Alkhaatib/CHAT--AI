@@ -103,6 +103,14 @@ const MessageList = ({
         >
             <div className="message-list-container">
 
+                {!messages.length && !sending && (
+                    <div className="message-list-empty">
+                        <span aria-hidden="true">✦</span>
+                        <h2>What’s on your mind?</h2>
+                        <p>Ask a question or attach an image to get started.</p>
+                    </div>
+                )}
+
                 {messages.map((message, index) => (
                     <Message
                         key={`${message.role}-${index}`}

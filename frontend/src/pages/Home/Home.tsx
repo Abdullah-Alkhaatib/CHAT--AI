@@ -10,7 +10,7 @@ export default function Home() {
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
         if (!message.trim()) return;
-        
+
         setShowAuthModal(true);
     };
 
@@ -18,7 +18,7 @@ export default function Home() {
         <div className="home-chat-container">
             <aside className="home-sidebar">
                 <div className="home-sidebar-top">
-                    <h2>AI Chat</h2>
+                    <h2><span aria-hidden="true">✦</span> AI Chat</h2>
                     <button className="home-new-chat" onClick={() => setShowAuthModal(true)}>
                         + New chat
                     </button>
@@ -35,7 +35,7 @@ export default function Home() {
 
             <main className="home-main">
                 <header className="home-header">
-                    <span>AI Assistant Preview</span>
+                    <span className="home-preview-label">Guest workspace</span>
                     <div className="home-header-actions">
                         <button onClick={() => navigate("/login")} className="home-login-top">
                             Login
@@ -45,21 +45,29 @@ export default function Home() {
 
                 <div className="home-chat-content">
                     <div className="home-welcome-box">
-                        <h1>What can I help with?</h1>
-                        <p>Chat with an intelligent assistant, upload images, and explore features.</p>
+                        <span className="home-welcome-icon" aria-hidden="true">✦</span>
+                        <span className="home-eyebrow">YOUR AI WORKSPACE</span>
+                        <h1>What’s on your mind?</h1>
+                        <p>Start with a question, a rough idea, or something you’re curious about.</p>
                     </div>
 
                     <form onSubmit={handleSend} className="home-input-form">
                         <input
                             type="text"
-                            placeholder="Message AI Chat..."
+                            aria-label="Message"
+                            placeholder="Ask anything…"
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
                         />
-                        <button type="submit" className="home-send-btn">
-                            ➔
+                        <button type="submit" className="home-send-btn" aria-label="Send message" disabled={!message.trim()}>
+                            ↑
                         </button>
                     </form>
+                    <div className="home-suggestions" aria-label="Prompt suggestions">
+                        {['Brainstorm ideas', 'Explain a topic', 'Help me write'].map((prompt) => (
+                            <button type="button" key={prompt} onClick={() => setMessage(prompt)}>{prompt} <span aria-hidden="true">↗</span></button>
+                        ))}
+                    </div>
                     <span className="home-disclaimer">
                         AI can make mistakes. Please verify important info.
                     </span>
@@ -68,25 +76,25 @@ export default function Home() {
 
             {showAuthModal && (
                 <div className="home-modal-overlay">
-                    <div className="home-modal">
-                        <h2>Authentication Required</h2>
+                    <div className="home-modal" role="dialog" aria-modal="true" aria-labelledby="home-modal-title" onKeyDown={(event) => { if (event.key === 'Escape') setShowAuthModal(false); }}>
+                        <h2 id="home-modal-title">Make this workspace yours</h2>
                         <p>You need to log in or register to start chatting with the AI assistant and save your history.</p>
                         <div className="home-modal-actions">
-                            <button 
-                                className="home-primary-button" 
+                            <button
+                                className="home-primary-button" autoFocus
                                 onClick={() => navigate("/login")}
                             >
                                 Login
                             </button>
-                            <button 
-                                className="home-secondary-button" 
+                            <button
+                                className="home-secondary-button"
                                 onClick={() => navigate("/register")}
                             >
                                 Register
                             </button>
                         </div>
-                        <button 
-                            className="home-close-modal" 
+                        <button
+                            className="home-close-modal" aria-label="Close dialog"
                             onClick={() => setShowAuthModal(false)}
                         >
                             ✕

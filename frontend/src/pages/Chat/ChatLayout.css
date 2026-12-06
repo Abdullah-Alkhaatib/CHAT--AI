@@ -1,12 +1,13 @@
 .chat-layout {
     width: 100%;
+    min-width: 0;
     height: 100vh;
     height: 100dvh;
 
     display: flex;
 
-    background-color: #212121;
-    color: #ffffff;
+    background-color: var(--canvas);
+    color: var(--ink);
 
     overflow: hidden;
 
@@ -34,10 +35,10 @@
     justify-content: center;
     width: 40px;
     height: 40px;
-    background-color: #171717;
-    border: 1px solid #3a3a3a;
+    background-color: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 8px;
-    color: #ffffff;
+    color: var(--ink);
     cursor: pointer;
     transition:
         background-color 0.2s ease,
@@ -45,7 +46,7 @@
 }
 
 .sidebar-open-trigger-btn:hover {
-    background-color: #242424;
+    background-color: var(--tint);
 }
 
 .sidebar-open-trigger-btn:active {
@@ -108,4 +109,8 @@
         width: 34px;
         height: 34px;
     }
+}
+
+.chat-main {
+    background: radial-gradient(ellipse at 50% 26%, #9d7bff16, transparent 65%);
 }

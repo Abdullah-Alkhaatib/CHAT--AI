@@ -49,37 +49,46 @@ export const chat = async (req: AuthRequest, res: Response) => {
 
         // رفع الصور لـ Cloudinary
         const uploadedImages: {
-    url: string;
-    publicId: string;
-}[] = [];
+            url: string;
+            publicId: string;
+        }[] = [];
 
-for (const image of images) {
-    const uploadResult = await uploadImageBuffer(
-        image.buffer,
-        "chat-ai"
-    );
+        for (const image of images) {
+            const uploadResult = await uploadImageBuffer(
+                image.buffer,
+                "chat-ai"
+            );
 
-    uploadedImages.push({
-        url: uploadResult.url,
-        publicId: uploadResult.publicId,
-    });
-}
+            uploadedImages.push({
+                url: uploadResult.url,
+                publicId: uploadResult.publicId,
+            });
+        }
 
         // توليد الرد من Gemini
-        const response = await generateAllResponse(
+        const isNewChat = chatDoc.isNew;
+        const generated = await generateAllResponse(
             prompt,
             images,
-            history
+            history,
+            isNewChat
         );
+        const response = generated.response;
+
+        if (isNewChat && generated.title) {
+            chatDoc.title = generated.title;
+        } else if (isNewChat) {
+            chatDoc.title = prompt.trim().slice(0, 60);
+        }
 
         // حفظ رسالة المستخدم
         chatDoc.messages.push({
-    role: "user",
-    content: prompt,
-    ...(uploadedImages.length > 0 && {
-        images: uploadedImages,
-    }),
-});
+            role: "user",
+            content: prompt,
+            ...(uploadedImages.length > 0 && {
+                images: uploadedImages,
+            }),
+        });
 
         // حفظ رد الـ AI
         chatDoc.messages.push({
@@ -92,14 +101,15 @@ for (const image of images) {
         return res.status(200).json({
             success: true,
             message: "Response generated successfully",
-             data: {
-        response,
-        chatId: chatDoc._id,
-        messages: chatDoc.messages,
-        ...(uploadedImages.length > 0 && {
-            images: uploadedImages,
-        }),
-    },
+            data: {
+                response,
+                title: chatDoc.title,
+                chatId: chatDoc._id,
+                messages: chatDoc.messages,
+                ...(uploadedImages.length > 0 && {
+                    images: uploadedImages,
+                }),
+            },
         });
 
     } catch (error) {

@@ -41,8 +41,7 @@
     height: 7px;
     border-radius: 50%;
     background-color: #9b9b9b;
-    animation: typing-bounce 1.4s infinite
-        ease-in-out;
+    animation: typing-bounce 1.4s infinite ease-in-out;
 }
 
 .typing-dots span:nth-child(1) {
@@ -58,6 +57,7 @@
 }
 
 @keyframes typing-bounce {
+
     0%,
     60%,
     100% {
@@ -93,8 +93,7 @@
     object-fit: contain;
     border-radius: 14px;
     box-shadow:
-        0 20px 55px
-        rgba(0, 0, 0, 0.45);
+        0 20px 55px rgba(0, 0, 0, 0.45);
 }
 
 @media screen and (max-width: 600px) {
@@ -125,5 +124,38 @@
         max-width: 100vw;
         max-height: 85vh;
         border-radius: 10px;
+    }
+}
+
+.message-list-empty {
+    text-align: center;
+    padding: clamp(28px, 10vh, 110px) 12px 24px;
+}
+
+.message-list-empty span {
+    display: inline-grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    background: var(--tint);
+    color: var(--accent);
+    font-size: 30px;
+}
+
+.message-list-empty h2 {
+    font-size: clamp(26px, 5vw, 42px);
+    letter-spacing: -.055em;
+    margin: 16px 0 8px;
+}
+
+.message-list-empty p {
+    color: var(--muted);
+    margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .typing-dots span {
+        animation: none;
     }
 }

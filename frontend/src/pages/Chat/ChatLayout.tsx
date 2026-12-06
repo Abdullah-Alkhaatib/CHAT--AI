@@ -36,8 +36,11 @@ interface ChatSession {
 
 
 const getChatTitle = (
-    chatMessages: ChatMessage[]
+    chatMessages: ChatMessage[],
+    generatedTitle?: string
 ) => {
+    const title = generatedTitle?.trim();
+    if (title) return title.slice(0, 60);
     const firstUserPrompt =
         chatMessages.find(
             (message) =>
@@ -86,7 +89,13 @@ const ChatLayout = () => {
         useState(false);
 
     const [isSidebarOpen, setIsSidebarOpen] =
-        useState(true);
+        useState(() => {
+            return localStorage.getItem("chatSidebarOpen") !== "false";
+        });
+
+    useEffect(() => {
+        localStorage.setItem("chatSidebarOpen", String(isSidebarOpen));
+    }, [isSidebarOpen]);
 
     const abortControllerRef =
         useRef<AbortController | null>(null);
@@ -129,7 +138,7 @@ const ChatLayout = () => {
                                 session.title ||
                                 getChatTitle(
                                     session.messages ||
-                                        []
+                                    []
                                 ),
 
                             messages:
@@ -148,7 +157,8 @@ const ChatLayout = () => {
 
 
                 // =================================================
-                // OPEN SAVED CHAT
+                // Restore the selected chat only when one was saved.
+                // A missing id means the user was on a fresh chat.
                 // =================================================
 
                 if (
@@ -183,22 +193,9 @@ const ChatLayout = () => {
                         );
 
                     } else {
-
-                        const firstChat =
-                            formattedSessions[0];
-
-                        setActiveChatId(
-                            firstChat.id
-                        );
-
-                        setMessages(
-                            firstChat.messages
-                        );
-
-                        localStorage.setItem(
-                            "activeChatId",
-                            firstChat.id
-                        );
+                        setActiveChatId(null);
+                        setMessages([]);
+                        localStorage.removeItem("activeChatId");
                     }
 
                 } else {
@@ -446,12 +443,12 @@ const ChatLayout = () => {
                     prevSessions.map(
                         (session) =>
                             session.id ===
-                            chatId
+                                chatId
                                 ? {
-                                      ...session,
-                                      title:
-                                          trimmedTitle,
-                                  }
+                                    ...session,
+                                    title:
+                                        trimmedTitle,
+                                }
                                 : session
                     )
             );
@@ -590,7 +587,7 @@ const ChatLayout = () => {
                     prompt,
                     images,
                     activeChatId ||
-                        undefined,
+                    undefined,
                     controller.signal
                 );
 
@@ -613,6 +610,8 @@ const ChatLayout = () => {
 
             const aiResponseText =
                 responseData.response;
+            const generatedTitle =
+                (responseData.title || responseData.chatTitle) as string | undefined;
 
 
             // =================================================
@@ -735,7 +734,8 @@ const ChatLayout = () => {
                         title:
                             existingSession?.title ||
                             getChatTitle(
-                                finalMessages
+                                finalMessages,
+                                generatedTitle
                             ),
 
                         messages:
@@ -779,9 +779,9 @@ const ChatLayout = () => {
 
             if (
                 error.name ===
-                    "CanceledError" ||
+                "CanceledError" ||
                 error.name ===
-                    "AbortError"
+                "AbortError"
             ) {
 
                 console.log(
@@ -910,9 +910,11 @@ const ChatLayout = () => {
                         }
                         className="sidebar-open-trigger-btn"
                         title="Open sidebar"
+                        aria-label="Open sidebar"
                     >
 
                         <svg
+                            aria-hidden="true"
                             width="20"
                             height="20"
                             viewBox="0 0 24 24"
@@ -940,6 +942,7 @@ const ChatLayout = () => {
                     title={
                         activeChatTitle
                     }
+                    sidebarClosed={!isSidebarOpen}
                 />
 
                 <MessageList

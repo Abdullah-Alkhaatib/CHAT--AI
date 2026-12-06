@@ -75,6 +75,7 @@ api.interceptors.response.use(
             localStorage.removeItem("user");
             localStorage.removeItem("accessToken");
             localStorage.removeItem("refreshToken");
+            localStorage.removeItem("token");
 
             window.location.href = "/login";
 

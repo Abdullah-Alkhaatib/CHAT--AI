@@ -64,6 +64,7 @@ const Login = () => {
             <div className="login-container">
 
                 <div className="login-header">
+                    <a href="/" className="login-brand"><span aria-hidden="true">✦</span> AI Chat</a>
 
                     <h1 className="login-title">
                         Welcome Back
@@ -82,12 +83,14 @@ const Login = () => {
 
                     <div className="login-field">
 
-                        <label className="login-label">
+                        <label className="login-label" htmlFor="login-email">
                             Email
                         </label>
 
                         <input
                             className="login-input"
+                            id="login-email"
+                            autoComplete="email"
                             type="email"
                             value={email}
                             onChange={(event) =>
@@ -101,12 +104,14 @@ const Login = () => {
 
                     <div className="login-field">
 
-                        <label className="login-label">
+                        <label className="login-label" htmlFor="login-password">
                             Password
                         </label>
 
                         <input
                             className="login-input"
+                            id="login-password"
+                            autoComplete="current-password"
                             type="password"
                             value={password}
                             onChange={(event) =>

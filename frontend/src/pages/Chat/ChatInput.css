@@ -2,7 +2,7 @@
     width: 100%;
     padding: 16px 24px 12px;
     box-sizing: border-box;
-    background-color: #212121;
+    background-color: var(--canvas);
 }
 
 .chat-input-preview-list {
@@ -24,8 +24,8 @@
     border-radius: 12px;
     overflow: hidden;
 
-    border: 1px solid #444444;
-    background-color: #2a2a2a;
+    border: 1px solid var(--line);
+    background-color: var(--surface);
 
     flex-shrink: 0;
 }
@@ -51,7 +51,7 @@
     border-radius: 50%;
 
     background-color: rgba(0, 0, 0, 0.7);
-    color: #ffffff;
+    color: var(--ink);
 
     font-size: 16px;
     line-height: 1;
@@ -78,10 +78,10 @@
 
     padding: 8px;
 
-    border: 1px solid #444444;
+    border: 1px solid var(--line);
     border-radius: 14px;
 
-    background-color: #2f2f2f;
+    background-color: var(--panel);
 
     box-sizing: border-box;
 }
@@ -106,7 +106,7 @@
     outline: none;
 
     background-color: transparent;
-    color: #ffffff;
+    color: var(--ink);
 
     font-family: inherit;
     font-size: 15px;
@@ -119,7 +119,7 @@
 }
 
 .chat-input::placeholder {
-    color: #888888;
+    color: var(--muted);
 }
 
 .chat-input::-webkit-scrollbar {
@@ -136,7 +136,7 @@
 }
 
 .chat-input::-webkit-scrollbar-thumb:hover {
-    background-color: #888888;
+    background-color: var(--muted);
 }
 
 .chat-input-attach-button,
@@ -168,13 +168,13 @@
 }
 
 .chat-input-attach-button:hover {
-    background-color: #444444;
-    color: #ffffff;
+    background-color: var(--line);
+    color: var(--ink);
 }
 
 .chat-input-send-button {
-    background-color: #ffffff;
-    color: #171717;
+    background-color: var(--ink);
+    color: var(--panel);
 }
 
 .chat-input-send-button:hover {
@@ -188,7 +188,7 @@
 }
 
 .chat-input-send-button.is-sending {
-    background-color: #ffffff !important;
+    background-color: var(--ink) !important;
     cursor: pointer !important;
     opacity: 1 !important;
 }
@@ -200,7 +200,7 @@
 .chat-input-stop-icon {
     width: 12px;
     height: 12px;
-    background-color: #171717;
+    background-color: var(--panel);
     border-radius: 2px;
     display: inline-block;
     transition: transform 0.1s ease;
@@ -226,7 +226,7 @@
 
     margin: 8px auto 0;
 
-    color: #777777;
+    color: var(--muted);
 
     font-size: 11px;
     text-align: center;
@@ -257,4 +257,21 @@
     .chat-input-disclaimer {
         font-size: 10px;
     }
+}
+
+.chat-input-container {
+    box-shadow: 0 12px 36px #0004;
+}
+
+.chat-input-container:focus-within {
+    border-color: var(--accent);
+}
+
+.chat-input-send-button:not(.is-sending) {
+    color: var(--canvas);
+    background: var(--accent);
+}
+
+.chat-input-send-button:not(.is-sending):hover {
+    background: #decfff;
 }
