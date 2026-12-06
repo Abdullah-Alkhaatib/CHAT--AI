@@ -58,7 +58,7 @@ const Register = () => {
                 : undefined;
 
             if (typeof serverMessage === "string" && /already (registered|exists)|email.*(taken|exists)/i.test(serverMessage)) {
-                setError("This email is already registered. Please log in or use another email.");
+                setError("This email is already registered");
             } else if (typeof serverMessage === "string") {
                 setError(serverMessage);
             } else {
