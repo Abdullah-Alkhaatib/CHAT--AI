@@ -1,3 +1,4 @@
+
 export type MessageRole = "user" | "assistant";
 
 export interface ChatImage {
@@ -5,10 +6,19 @@ export interface ChatImage {
     publicId?: string;
 }
 
+export interface ChatFile {
+    url: string;
+    publicId?: string;
+    name: string;
+    mimetype: string;
+    size: number;
+}
+
 export interface ChatMessage {
     role: MessageRole;
     content: string;
     images?: ChatImage[];
+    files?: ChatFile[];
 }
 
 export interface ChatResponse {
@@ -19,6 +29,7 @@ export interface ChatResponse {
         response: string;
         chatId: string;
         images?: ChatImage[];
+        files?: ChatFile[];
     };
 }
 

@@ -106,11 +106,10 @@ const Message = ({
 
     return (
         <div
-            className={`message ${
-                message.role === "user"
+            className={`message ${message.role === "user"
                     ? "message-user"
                     : "message-assistant"
-            } ${isNew ? "message-new" : ""}`}
+                } ${isNew ? "message-new" : ""}`}
         >
 
             {message.role === "user" && (
@@ -125,9 +124,8 @@ const Message = ({
                                             key={`${image.url}-${index}`}
                                             className="message-image"
                                             src={image.url}
-                                            alt={`Uploaded ${
-                                                index + 1
-                                            }`}
+                                            alt={`Uploaded ${index + 1
+                                                }`}
                                             onClick={() =>
                                                 onImageClick(
                                                     image.url
@@ -138,6 +136,45 @@ const Message = ({
                                 )}
                             </div>
                         )}
+
+                    {message.files && message.files.length > 0 && (
+                        <div className="message-files">
+                            {message.files.map((file, index) => (
+                                <div
+                                    key={`${file.name}-${index}`}
+                                    className="message-file"
+                                >
+                                    <div className="message-file-icon">
+                                        FILE
+                                    </div>
+
+                                    <div className="message-file-info">
+                                        <span className="message-file-name">
+                                            {file.name}
+                                        </span>
+
+                                        <span className="message-file-size">
+                                            {file.size < 1024 * 1024
+                                                ? `${(file.size / 1024).toFixed(1)} KB`
+                                                : `${(file.size / (1024 * 1024)).toFixed(1)} MB`}
+                                        </span>
+                                    </div>
+
+                                    {file.url && (
+                                        <a
+                                            href={file.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="message-file-download"
+                                            title="Open file"
+                                        >
+                                            ↗
+                                        </a>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    )}
 
                     {message.content && (
                         <div
@@ -260,9 +297,8 @@ const Message = ({
                                             key={`${image.url}-${index}`}
                                             className="message-image"
                                             src={image.url}
-                                            alt={`Uploaded ${
-                                                index + 1
-                                            }`}
+                                            alt={`Uploaded ${index + 1
+                                                }`}
                                             onClick={() =>
                                                 onImageClick(
                                                     image.url

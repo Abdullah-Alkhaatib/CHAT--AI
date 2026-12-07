@@ -5,11 +5,19 @@ import upload from "../middleware/upload.middleware";
 
 const router = Router();
 
-router.post("/", authMiddleware, upload.array("image", 10), chat);
+router.post(
+    "/",
+    authMiddleware,
+    upload.fields([
+        { name: "image", maxCount: 10 },
+        { name: "file", maxCount: 5 },
+    ]),
+    chat
+);
 
 router.get("/", authMiddleware, getChat);
 
-router.delete( "/:chatId", authMiddleware, deleteChat );
+router.delete("/:chatId", authMiddleware, deleteChat);
 
 router.patch("/:chatId", authMiddleware, editChat);
 

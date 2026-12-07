@@ -510,12 +510,14 @@ const ChatLayout = () => {
 
     const handleSendMessage = async (
         prompt: string,
-        images: File[]
+        images: File[],
+        files: File[]
     ) => {
 
         if (
             !prompt.trim() &&
-            images.length === 0
+            images.length === 0 &&
+            files.length === 0
         ) {
             return;
         }
@@ -549,17 +551,21 @@ const ChatLayout = () => {
 
         const userMessage: ChatMessage = {
             role: "user",
-
             content: prompt,
 
-            ...(previewImageUrls.length >
-                0 && {
-                images:
-                    previewImageUrls.map(
-                        (url) => ({
-                            url,
-                        })
-                    ),
+            ...(previewImageUrls.length > 0 && {
+                images: previewImageUrls.map((url) => ({
+                    url,
+                })),
+            }),
+
+            ...(files.length > 0 && {
+                files: files.map((file) => ({
+                    name: file.name,
+                    mimetype: file.type,
+                    size: file.size,
+                    url: "",
+                })),
             }),
         };
 
@@ -588,7 +594,8 @@ const ChatLayout = () => {
                     images,
                     activeChatId ||
                     undefined,
-                    controller.signal
+                    controller.signal,
+                    files
                 );
 
 
@@ -651,6 +658,18 @@ const ChatLayout = () => {
                     images:
                         cloudinaryImages,
                 }),
+                ...(responseData.files?.length > 0
+                    ? { files: responseData.files }
+                    : files.length > 0
+                        ? {
+                            files: files.map((file) => ({
+                                name: file.name,
+                                mimetype: file.type,
+                                size: file.size,
+                                url: "",
+                            })),
+                        }
+                        : {}),
             };
 
 
@@ -789,11 +808,19 @@ const ChatLayout = () => {
                 );
 
             } else {
+                console.error("Failed to send message:", error);
+                const errorMessage =
+                    error?.response?.data?.message ||
+                    error?.message ||
+                    "تعذر إرسال الرسالة أو قراءة الملف. تأكد من نوع الملف وحجمه ثم حاول مجددًا.";
 
-                console.error(
-                    "Failed to send message:",
-                    error
-                );
+                setMessages((current) => [
+                    ...current,
+                    {
+                        role: "assistant",
+                        content: `تعذر معالجة طلبك: ${errorMessage}`,
+                    },
+                ]);
             }
 
         } finally {

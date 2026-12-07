@@ -1,3 +1,4 @@
+
 import mongoose, { Document, Schema } from "mongoose";
 
 export interface IChatImage {
@@ -5,10 +6,20 @@ export interface IChatImage {
     publicId: string;
 }
 
+export interface IChatFile {
+    url: string;
+    publicId: string;
+    name: string;
+    mimetype: string;
+    size: number;
+    content: string;
+}
+
 export interface IChatMessage {
     role: "user" | "assistant";
     content: string;
     images?: IChatImage[];
+    files?: IChatFile[];
 }
 
 export interface IChat extends Document {
@@ -35,6 +46,38 @@ const chatImageSchema: Schema<IChatImage> = new Schema(
     }
 );
 
+const chatFileSchema: Schema<IChatFile> = new Schema(
+    {
+        url: {
+            type: String,
+            required: true,
+        },
+        publicId: {
+            type: String,
+            required: true,
+        },
+        name: {
+            type: String,
+            required: true,
+        },
+        mimetype: {
+            type: String,
+            required: true,
+        },
+        size: {
+            type: Number,
+            required: true,
+        },
+        content: {
+            type: String,
+            required: true,
+        },
+    },
+    {
+        _id: false,
+    }
+);
+
 const chatMessageSchema: Schema<IChatMessage> = new Schema(
     {
         role: {
@@ -51,30 +94,37 @@ const chatMessageSchema: Schema<IChatMessage> = new Schema(
             type: [chatImageSchema],
             default: undefined,
         },
+        files: {
+            type: [chatFileSchema],
+            default: undefined,
+        },
     },
     {
         _id: false,
     }
 );
 
-const chatSchema: Schema<IChat> = new Schema({
-    userId: {
-        type: mongoose.Types.ObjectId,
-        ref: "User",
-        required: true,
+const chatSchema: Schema<IChat> = new Schema(
+    {
+        userId: {
+            type: mongoose.Types.ObjectId,
+            ref: "User",
+            required: true,
+        },
+        title: {
+            type: String,
+            trim: true,
+            maxlength: 100,
+        },
+        messages: {
+            type: [chatMessageSchema],
+            default: [],
+        },
     },
-    title: {
-        type: String,
-        trim: true,
-        maxlength: 100,
-    },
-    messages: {
-        type: [chatMessageSchema],
-        default: [],
-    },
-}, {
-    timestamps: true,
-});
+    {
+        timestamps: true,
+    }
+);
 
 const Chat = mongoose.model<IChat>("Chat", chatSchema);
 

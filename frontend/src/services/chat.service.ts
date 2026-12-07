@@ -1,10 +1,12 @@
 import api from "./api";
 
+
 export const sendMessage = async (
     prompt: string,
     images: File[] = [],
     chatId?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    files: File[] = []
 ): Promise<any> => {
     const formData = new FormData();
 
@@ -16,6 +18,10 @@ export const sendMessage = async (
 
     images.forEach((image) => {
         formData.append("image", image);
+    });
+
+    files.forEach((file) => {
+        formData.append("file", file);
     });
 
     const response = await api.post("/chat", formData, {

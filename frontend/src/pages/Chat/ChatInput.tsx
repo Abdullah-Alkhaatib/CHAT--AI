@@ -1,3 +1,4 @@
+
 import {
     ClipboardEvent as ReactClipboardEvent,
     ChangeEvent,
@@ -12,7 +13,8 @@ import "./ChatInput.css";
 interface ChatInputProps {
     onSend: (
         prompt: string,
-        images: File[]
+        images: File[],
+        files: File[]
     ) => void;
     onStop?: () => void;
     sending: boolean;
@@ -23,6 +25,16 @@ interface SelectedImage {
     url: string;
 }
 
+const MAX_FILES = 5;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+const ALLOWED_EXTENSIONS = [
+    ".pdf", ".docx", ".xlsx", ".xls", ".csv",
+    ".txt", ".md", ".js", ".jsx", ".ts", ".tsx",
+    ".cs", ".py", ".java", ".html", ".css",
+    ".json", ".xml", ".sql", ".yml", ".yaml",
+];
+
 const ChatInput = ({
     onSend,
     onStop,
@@ -30,13 +42,11 @@ const ChatInput = ({
 }: ChatInputProps) => {
     const [prompt, setPrompt] = useState("");
     const [images, setImages] = useState<SelectedImage[]>([]);
+    const [files, setFiles] = useState<File[]>([]);
+
     const imagesRef = useRef<SelectedImage[]>([]);
-
-    const fileInputRef =
-        useRef<HTMLInputElement | null>(null);
-
-    const textareaRef =
-        useRef<HTMLTextAreaElement | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
     useEffect(() => {
         imagesRef.current = images;
@@ -50,13 +60,10 @@ const ChatInput = ({
         };
     }, []);
 
-    // Auto resize textarea
     useEffect(() => {
         const textarea = textareaRef.current;
 
-        if (!textarea) {
-            return;
-        }
+        if (!textarea) return;
 
         textarea.style.height = "auto";
 
@@ -71,29 +78,28 @@ const ChatInput = ({
         }
     }, [prompt]);
 
-    const handleSubmit = (
-        event: FormEvent<HTMLFormElement>
-    ) => {
+    const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        if (sending) {
-            return;
-        }
+        if (sending) return;
 
         if (
             !prompt.trim() &&
-            images.length === 0
+            images.length === 0 &&
+            files.length === 0
         ) {
             return;
         }
 
         onSend(
             prompt,
-            images.map((image) => image.file)
+            images.map((image) => image.file),
+            files
         );
 
         setPrompt("");
         setImages([]);
+        setFiles([]);
 
         if (fileInputRef.current) {
             fileInputRef.current.value = "";
@@ -111,37 +117,66 @@ const ChatInput = ({
 
             if (
                 !sending &&
-                (prompt.trim() ||
-                    images.length > 0)
+                (
+                    prompt.trim() ||
+                    images.length > 0 ||
+                    files.length > 0
+                )
             ) {
                 event.currentTarget.form?.requestSubmit();
             }
         }
     };
 
-    const handleImageChange = (
+    const handleFileChange = (
         event: ChangeEvent<HTMLInputElement>
     ) => {
         const selectedFiles = Array.from(
             event.target.files || []
         );
 
-        if (selectedFiles.length === 0) {
-            event.target.value = "";
-            return;
+        const newImages: SelectedImage[] = [];
+        const newFiles: File[] = [];
+
+        for (const file of selectedFiles) {
+            if (file.type.startsWith("image/")) {
+                if (images.length + newImages.length >= 10) {
+                    alert("Maximum 10 images are allowed.");
+                    continue;
+                }
+
+                newImages.push({
+                    file,
+                    url: URL.createObjectURL(file),
+                });
+
+                continue;
+            }
+
+            const extension = file.name
+                .slice(file.name.lastIndexOf("."))
+                .toLowerCase();
+
+            if (!ALLOWED_EXTENSIONS.includes(extension)) {
+                alert(`Unsupported file type: ${file.name}`);
+                continue;
+            }
+
+            if (file.size > MAX_FILE_SIZE) {
+                alert(`${file.name} exceeds the 10MB limit.`);
+                continue;
+            }
+
+            if (files.length + newFiles.length >= MAX_FILES) {
+                alert("Maximum 5 files are allowed.");
+                break;
+            }
+
+            newFiles.push(file);
         }
 
-        const selectedImages = selectedFiles.map(
-            (file) => ({
-                file,
-                url: URL.createObjectURL(file),
-            })
-        );
-
-        setImages((previousImages) => [
-            ...previousImages,
-            ...selectedImages,
-        ]);
+        setImages((previous) => [...previous, ...newImages]);
+        setFiles((previous) => [...previous, ...newFiles]);
 
         event.target.value = "";
     };
@@ -152,85 +187,109 @@ const ChatInput = ({
         const imageFiles = Array.from(
             event.clipboardData.items
         )
-            .filter((item) =>
-                item.type.startsWith("image/")
-            )
+            .filter((item) => item.type.startsWith("image/"))
             .map((item) => item.getAsFile())
-            .filter(
-                (file): file is File =>
-                    file !== null
-            );
+            .filter((file): file is File => file !== null);
 
-        if (imageFiles.length === 0) {
+        if (imageFiles.length === 0) return;
+
+        const remainingSlots = 10 - images.length;
+
+        if (remainingSlots <= 0) {
+            alert("Maximum 10 images are allowed.");
             return;
         }
 
-        const pastedImages = imageFiles.map(
-            (file) => ({
+        const pastedImages = imageFiles
+            .slice(0, remainingSlots)
+            .map((file) => ({
                 file,
                 url: URL.createObjectURL(file),
-            })
-        );
+            }));
 
-        setImages((previousImages) => [
-            ...previousImages,
-            ...pastedImages,
-        ]);
+        setImages((previous) => [...previous, ...pastedImages]);
 
         event.preventDefault();
     };
 
-    const handleRemoveImage = (
-        imageIndex: number
-    ) => {
-        setImages((previousImages) => {
-            const imageToRemove =
-                previousImages[imageIndex];
+    const handleRemoveImage = (imageIndex: number) => {
+        setImages((previous) => {
+            const imageToRemove = previous[imageIndex];
 
             if (imageToRemove) {
-                URL.revokeObjectURL(
-                    imageToRemove.url
-                );
+                URL.revokeObjectURL(imageToRemove.url);
             }
 
-            return previousImages.filter(
-                (_, index) =>
-                    index !== imageIndex
-            );
+            return previous.filter((_, index) => index !== imageIndex);
         });
+    };
+
+    const handleRemoveFile = (fileIndex: number) => {
+        setFiles((previous) =>
+            previous.filter((_, index) => index !== fileIndex)
+        );
+    };
+
+    const formatFileSize = (size: number) => {
+        return size < 1024 * 1024
+            ? `${(size / 1024).toFixed(1)} KB`
+            : `${(size / (1024 * 1024)).toFixed(1)} MB`;
     };
 
     return (
         <div className="chat-input-wrapper">
-            {images.length > 0 && (
+            {(images.length > 0 || files.length > 0) && (
                 <div className="chat-input-preview-list">
-                    {images.map(
-                        (image, index) => (
-                            <div
-                                key={`${image.file.name}-${index}`}
-                                className="chat-input-preview-item"
+                    {images.map((image, index) => (
+                        <div
+                            key={`${image.file.name}-${index}`}
+                            className="chat-input-preview-item"
+                        >
+                            <button
+                                type="button"
+                                className="chat-input-preview-remove"
+                                aria-label={`Remove ${image.file.name}`}
+                                onClick={() => handleRemoveImage(index)}
                             >
-                                <button
-                                    type="button"
-                                    className="chat-input-preview-remove"
-                                    aria-label={`Remove ${image.file.name}`}
-                                    onClick={() =>
-                                        handleRemoveImage(
-                                            index
-                                        )
-                                    }
-                                >
-                                    ×
-                                </button>
+                                ×
+                            </button>
 
-                                <img
-                                    className="chat-input-preview-image"
-                                    src={image.url}
-                                    alt={image.file.name}
-                                />
+                            <img
+                                className="chat-input-preview-image"
+                                src={image.url}
+                                alt={image.file.name}
+                            />
+                        </div>
+                    ))}
+
+                    {files.map((file, index) => (
+                        <div
+                            key={`${file.name}-${index}`}
+                            className="chat-input-file-preview"
+                        >
+                            <button
+                                type="button"
+                                className="chat-input-preview-remove"
+                                aria-label={`Remove ${file.name}`}
+                                onClick={() => handleRemoveFile(index)}
+                            >
+                                ×
+                            </button>
+
+                            <span className="chat-input-file-icon">
+                                <span>FILE</span>
+                            </span>
+
+                            <div className="chat-input-file-info">
+                                <span className="chat-input-file-name">
+                                    {file.name}
+                                </span>
+                                <span className="chat-input-file-size">
+                                    {formatFileSize(file.size)}
+                                </span>
                             </div>
-                        )
-                    )}
+                        </div>
+                    ))}
                 </div>
             )}
 
@@ -241,19 +300,21 @@ const ChatInput = ({
                 <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept={[
+                        "image/*",
+                        ...ALLOWED_EXTENSIONS,
+                    ].join(",")}
                     multiple
                     hidden
-                    onChange={handleImageChange}
+                    onChange={handleFileChange}
                 />
 
                 <button
                     type="button"
                     className="chat-input-attach-button"
-                    onClick={() =>
-                        fileInputRef.current?.click()
-                    }
+                    onClick={() => fileInputRef.current?.click()}
                     disabled={sending}
+                    aria-label="Attach images or files"
                 >
                     +
                 </button>
@@ -264,11 +325,7 @@ const ChatInput = ({
                     placeholder="Message AI..."
                     rows={1}
                     value={prompt}
-                    onChange={(event) =>
-                        setPrompt(
-                            event.target.value
-                        )
-                    }
+                    onChange={(event) => setPrompt(event.target.value)}
                     onKeyDown={handleKeyDown}
                     onPaste={handlePasteImages}
                     disabled={sending}
@@ -276,19 +333,19 @@ const ChatInput = ({
 
                 <button
                     type={sending ? "button" : "submit"}
-                    className={`chat-input-send-button ${
-                        sending ? "is-sending" : ""
-                    }`}
-                    onClick={(e) => {
+                    className={`chat-input-send-button ${sending ? "is-sending" : ""
+                        }`}
+                    onClick={(event) => {
                         if (sending && onStop) {
-                            e.preventDefault();
+                            event.preventDefault();
                             onStop();
                         }
                     }}
                     disabled={
                         !sending &&
-                        (!prompt.trim() &&
-                            images.length === 0)
+                        !prompt.trim() &&
+                        images.length === 0 &&
+                        files.length === 0
                     }
                 >
                     {sending ? (
@@ -299,19 +356,14 @@ const ChatInput = ({
                 </button>
             </form>
 
-            {images.length > 0 && (
+            {(images.length > 0 || files.length > 0) && (
                 <p className="chat-input-selected-images">
-                    {images.length} image
-                    {images.length > 1
-                        ? "s"
-                        : ""}{" "}
-                    selected
+                    {images.length} image(s) · {files.length} file(s) selected
                 </p>
             )}
 
             <p className="chat-input-disclaimer">
-                AI can make mistakes. Check
-                important information.
+                AI can make mistakes. Check important information.
             </p>
         </div>
     );

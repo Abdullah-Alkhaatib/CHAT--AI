@@ -1,3 +1,4 @@
+
 import gemini from "../config/gemini";
 
 interface ChatHistoryMessage {
@@ -12,6 +13,11 @@ interface GeminiMessage {
     }[];
 }
 
+interface GeminiFile {
+    name: string;
+    content: string;
+}
+
 export const generateAllResponse = async (
     prompt: string,
     images?: {
@@ -19,7 +25,8 @@ export const generateAllResponse = async (
         mimetype: string;
     }[],
     history: ChatHistoryMessage[] = [],
-    generateTitle = false
+    generateTitle = false,
+    files: GeminiFile[] = []
 ): Promise<{ response: string; title?: string }> => {
     try {
         const contents: GeminiMessage[] = history.map((message) => ({
@@ -31,12 +38,31 @@ export const generateAllResponse = async (
             ],
         }));
 
+        const availableFiles = files.filter((file) => Boolean(file.content?.trim()));
+        if (availableFiles.length > 0) {
+            contents.unshift({
+                role: "user",
+                parts: [{
+                    text: `Reference files attached in this conversation. Use these contents when the user asks about an attached file:\n${availableFiles.map((file) => `\n--- ${file.name} ---\n${file.content}`).join("\n")}`,
+                }],
+            });
+            contents.splice(1, 0, {
+                role: "model",
+                parts: [{ text: "Understood. I will use the attached file contents as context for the user's questions." }],
+            });
+        }
+
+        const fileContext = files.length > 0
+            ? `\n\nThe user attached these files. Read the provided text and answer their request using the file contents. If the question refers to an attachment, treat it as referring to these files.\n${files.map((file) => `\n--- ${file.name} ---\n${file.content}`).join("\n")}`
+            : "";
+
         const currentParts: any[] = [
             {
-                text: prompt,
+                text: `${prompt || (files.length ? "Please analyze the attached file(s) and summarize the main points." : "Please describe the attached image(s).")}${fileContext}`,
             },
         ];
 
+        // إضافة الصور
         if (images && images.length > 0) {
             for (const image of images) {
                 currentParts.push({
@@ -54,7 +80,7 @@ export const generateAllResponse = async (
         });
 
         if (generateTitle) {
-            currentParts[0].text = `${prompt}\n\nRespond to the user normally. Also, because this is the first message in a new conversation, create a concise conversation title (2–6 words) that summarizes the user's requested topic, not a copy of their prompt. Use the user's language. Return exactly this format:\nTITLE: <title>\nRESPONSE: <your full response>`;
+            currentParts[0].text = `${currentParts[0].text}\n\nRespond to the user normally. Also, because this is the first message in a new conversation, create a concise conversation title (2–6 words) that summarizes the user's requested topic, not a copy of their prompt. Use the user's language. Return exactly this format:\nTITLE: <title>\nRESPONSE: <your full response>`;
         }
 
         const result = await gemini.models.generateContent({
@@ -63,13 +89,23 @@ export const generateAllResponse = async (
         });
 
         const text = result.text ?? "No response from Gemini API";
-        if (!generateTitle) return { response: text };
 
-        const titleMatch = text.match(/^TITLE:\s*(.+?)\s*\r?\nRESPONSE:\s*([\s\S]*)$/i);
-        if (!titleMatch) return { response: text };
+        if (!generateTitle) {
+            return { response: text };
+        }
+
+        const titleMatch = text.match(
+            /^TITLE:\s*(.+?)\s*\r?\nRESPONSE:\s*([\s\S]*)$/i
+        );
+
+        if (!titleMatch) {
+            return { response: text };
+        }
 
         return {
-            title: titleMatch[1].replace(/^['"“”]|['"“”]$/g, "").slice(0, 60),
+            title: titleMatch[1]
+                .replace(/^['"“”]|['"“”]$/g, "")
+                .slice(0, 60),
             response: titleMatch[2].trim() || text,
         };
 

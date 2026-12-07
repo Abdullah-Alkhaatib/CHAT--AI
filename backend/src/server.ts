@@ -1,3 +1,4 @@
+//npm install pdf-parse mammoth xlsx csv-parse
 import express from 'express';
 import connectToDB from './config/connectToDB';
 import dotenv from 'dotenv';
@@ -26,6 +27,7 @@ import chatRoutes from './routes/chat.routes';
 app.use('/api/auth', authRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/chat', chatRoutes);
+
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {

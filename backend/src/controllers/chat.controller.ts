@@ -3,11 +3,32 @@ import { AuthRequest } from "../types/auth.types";
 import { generateAllResponse } from "../services/gemini.service";
 import Chat from "../models/Chat";
 import { uploadImageBuffer, deleteImage } from "../utils/uploadImage";
+import { extractFileContent } from "../services/files/file-extractor.service";
+import { uploadFileBuffer, deleteFile } from "../services/files/file-storage.service";
 
 export const chat = async (req: AuthRequest, res: Response) => {
+
+    const uploadedImages: {
+        url: string;
+        publicId: string;
+    }[] = [];
+
+    const storedFiles: {
+        url: string;
+        publicId: string;
+        name: string;
+        mimetype: string;
+        size: number;
+        content: string;
+    }[] = [];
+
     try {
         const { prompt, chatId } = req.body; // استقبلنا الـ chatId عشان نعرف أي شات عم نحكي فيه
-        const images = (req.files as Express.Multer.File[]) || [];
+        const uploadedFiles = req.files as {
+            [fieldname: string]: Express.Multer.File[];
+        };
+        const images = uploadedFiles?.image || [];
+        const files = uploadedFiles?.file || [];
 
         if (!prompt || typeof prompt !== "string") {
             return res.status(400).json({
@@ -47,11 +68,14 @@ export const chat = async (req: AuthRequest, res: Response) => {
             content: message.content,
         }));
 
-        // رفع الصور لـ Cloudinary
-        const uploadedImages: {
-            url: string;
-            publicId: string;
-        }[] = [];
+        const previousFiles = chatDoc.messages
+            .flatMap((message) => message.files || [])
+            .filter((file) => Boolean(file.content))
+            .slice(-5)
+            .map((file) => ({
+                name: file.name,
+                content: file.content,
+            }));
 
         for (const image of images) {
             const uploadResult = await uploadImageBuffer(
@@ -65,13 +89,39 @@ export const chat = async (req: AuthRequest, res: Response) => {
             });
         }
 
+        for (const file of files) {
+            const extracted = await extractFileContent(file);
+
+            const uploadResult = await uploadFileBuffer(
+                file.buffer,
+                file.originalname,
+                file.mimetype
+            );
+
+            storedFiles.push({
+                url: uploadResult.url,
+                publicId: uploadResult.publicId,
+                name: extracted.name,
+                mimetype: extracted.mimetype,
+                size: extracted.size,
+                content: extracted.content,
+            });
+        }
+
         // توليد الرد من Gemini
         const isNewChat = chatDoc.isNew;
         const generated = await generateAllResponse(
             prompt,
             images,
             history,
-            isNewChat
+            isNewChat,
+            [
+                ...previousFiles,
+                ...storedFiles.map((file) => ({
+                    name: file.name,
+                    content: file.content,
+                })),
+            ].slice(-5)
         );
         const response = generated.response;
 
@@ -87,6 +137,9 @@ export const chat = async (req: AuthRequest, res: Response) => {
             content: prompt,
             ...(uploadedImages.length > 0 && {
                 images: uploadedImages,
+            }),
+            ...(storedFiles.length > 0 && {
+                files: storedFiles,
             }),
         });
 
@@ -109,10 +162,30 @@ export const chat = async (req: AuthRequest, res: Response) => {
                 ...(uploadedImages.length > 0 && {
                     images: uploadedImages,
                 }),
+                ...(storedFiles.length > 0 && {
+                    files: storedFiles.map((file) => ({
+                        url: file.url,
+                        publicId: file.publicId,
+                        name: file.name,
+                        mimetype: file.mimetype,
+                        size: file.size,
+                    })),
+                }),
             },
         });
 
     } catch (error) {
+        console.error("Chat error:", error);
+
+        await Promise.allSettled([
+            ...uploadedImages.map((image) =>
+                deleteImage(image.publicId)
+            ),
+            ...storedFiles.map((file) =>
+                deleteFile(file.publicId)
+            ),
+        ]);
+
         return res.status(500).json({
             success: false,
             message: (error as Error).message,
@@ -201,10 +274,20 @@ export const deleteChat = async (
             (message) => message.images || []
         );
 
+        const files = chatDoc.messages.flatMap(
+            (message) => message.files || []
+        );
+
         // حذف الصور من Cloudinary
         await Promise.all(
             images.map((image) =>
                 deleteImage(image.publicId)
+            )
+        );
+
+        await Promise.all(
+            files.map((file) =>
+                deleteFile(file.publicId)
             )
         );
 
