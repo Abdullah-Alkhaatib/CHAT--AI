@@ -18,6 +18,44 @@ interface GeminiFile {
     content: string;
 }
 
+const generateWithRetry = async (contents: GeminiMessage[]) => {
+    const maxAttempts = 3;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            return await gemini.models.generateContent({
+                model: "gemini-3.5-flash-lite",
+                contents,
+            });
+        } catch (error) {
+            const status = (error as any)?.status;
+
+            const isTemporaryError = [
+                408,
+                429,
+                500,
+                502,
+                503,
+                504,
+            ].includes(Number(status));
+
+            if (!isTemporaryError || attempt === maxAttempts) {
+                throw error;
+            }
+
+            const delay = attempt * 2000;
+
+            console.log(
+                `Gemini request failed (${status}). Retrying in ${delay / 1000} seconds...`
+            );
+
+            await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+    }
+
+    throw new Error("Gemini API failed after multiple attempts");
+};
+
 export const generateAllResponse = async (
     prompt: string,
     images?: {
@@ -83,10 +121,7 @@ export const generateAllResponse = async (
             currentParts[0].text = `${currentParts[0].text}\n\nRespond to the user normally. Also, because this is the first message in a new conversation, create a concise conversation title (2–6 words) that summarizes the user's requested topic, not a copy of their prompt. Use the user's language. Return exactly this format:\nTITLE: <title>\nRESPONSE: <your full response>`;
         }
 
-        const result = await gemini.models.generateContent({
-            model: "gemini-3.5-flash-lite",
-            contents,
-        });
+        const result = await generateWithRetry(contents);
 
         const text = result.text ?? "No response from Gemini API";
 
