@@ -278,27 +278,29 @@ export const deleteChat = async (
             (message) => message.files || []
         );
 
-        // حذف الصور من Cloudinary
-        await Promise.all(
-            images.map((image) =>
-                deleteImage(image.publicId)
-            )
+        // حذف الصور والملفات من Cloudinary
+        const deletionResults = await Promise.allSettled([
+            ...images.map((image) => deleteImage(image.publicId)),
+            ...files.map((file) => deleteFile(file.publicId)),
+        ]);
+
+        const hasDeletionError = deletionResults.some(
+            (result) => result.status === "rejected"
         );
 
-        await Promise.all(
-            files.map((file) =>
-                deleteFile(file.publicId)
-            )
-        );
+        if (hasDeletionError) {
+            throw new Error("Failed to delete some chat attachments from Cloudinary");
+        }
 
         // حذف الشات من MongoDB
         await Chat.deleteOne({
             _id: chatDoc._id,
+            userId: req.user.userId,
         });
 
         return res.status(200).json({
             success: true,
-            message: "Chat and images deleted successfully",
+            message: "Chat and attachments deleted successfully",
         });
 
     } catch (error) {
