@@ -24,6 +24,10 @@ interface ChatMainProps {
     originalFiles?: Map<string, string>;
     onCreateProjectPlan?: (instruction: string, images: File[]) => void;
     onApplyProjectPlan?: (selected: number[]) => void;
+    onRejectProjectPlan?: () => void;
+    appliedProjectChanges?: boolean;
+    onKeepProjectChanges?: () => void;
+    onUndoProjectChanges?: () => void;
 }
 
 const ChatMain = ({
@@ -45,6 +49,10 @@ const ChatMain = ({
     originalFiles,
     onCreateProjectPlan,
     onApplyProjectPlan,
+    onRejectProjectPlan,
+    appliedProjectChanges,
+    onKeepProjectChanges,
+    onUndoProjectChanges,
 }: ChatMainProps) => (
     <>
         {sidebarOpen && (
@@ -99,6 +107,10 @@ const ChatMain = ({
                 originalFiles={originalFiles}
                 onCreateProjectPlan={onCreateProjectPlan}
                 onApplyProjectPlan={onApplyProjectPlan}
+                onRejectProjectPlan={onRejectProjectPlan}
+                appliedProjectChanges={appliedProjectChanges}
+                onKeepProjectChanges={onKeepProjectChanges}
+                onUndoProjectChanges={onUndoProjectChanges}
             />
             <ChatInput
                 onSend={onSend}

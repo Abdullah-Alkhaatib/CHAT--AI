@@ -17,6 +17,10 @@ interface MessageListProps {
     originalFiles?: Map<string, string>;
     onCreateProjectPlan?: (instruction: string, images: File[]) => void;
     onApplyProjectPlan?: (selected: number[]) => void;
+    onRejectProjectPlan?: () => void;
+    appliedProjectChanges?: boolean;
+    onKeepProjectChanges?: () => void;
+    onUndoProjectChanges?: () => void;
     projectName?: string | null;
     projectStatus?: string;
     onChooseProject?: () => void;
@@ -36,6 +40,10 @@ const MessageList = ({
     originalFiles,
     onCreateProjectPlan,
     onApplyProjectPlan,
+    onRejectProjectPlan,
+    appliedProjectChanges,
+    onKeepProjectChanges,
+    onUndoProjectChanges,
 }: MessageListProps) => {
     const [selectedProjectOperations, setSelectedProjectOperations] = useState<number[]>([]);
     useEffect(() => { setSelectedProjectOperations((projectPlan || []).map((_, index) => index)); }, [projectPlan]);
@@ -140,6 +148,15 @@ const MessageList = ({
 
                 {!!messages.length && onChooseProject && <div className="chat-project-toolbar"><span>{projectName ? `📁 ${projectName}` : "Coding agent"}</span><button type="button" onClick={onChooseProject}>{projectName ? "Change folder" : "Choose project folder"}</button>{projectName && onClearProject && <button type="button" className="chat-project-remove" onClick={onClearProject} aria-label="Remove project folder from this chat" title="Remove folder from this chat">×</button>}{projectStatus && <small role="status">{projectStatus}</small>}</div>}
 
+                {appliedProjectChanges && <section className="chat-project-plan chat-project-review-actions" aria-label="Review applied changes">
+                    <h3>Changes applied to your project</h3>
+                    <p>They are visible in VS Code. Keep them or undo to restore the previous files.</p>
+                    <div className="chat-project-plan-actions">
+                        <button type="button" disabled={projectBusy} onClick={onKeepProjectChanges}>Keep changes</button>
+                        <button type="button" className="chat-project-reject" disabled={projectBusy} onClick={onUndoProjectChanges}>Undo changes</button>
+                    </div>
+                </section>}
+
                 {projectPlan && projectPlan.length > 0 && <section className="chat-project-plan">
                     <h3>Review proposed changes <small>{selectedProjectOperations.length}/{projectPlan.length} selected</small></h3>
                     {projectPlan.map((operation, index) => <details key={`${operation.path}-${index}`} open={index === 0}>
@@ -148,7 +165,10 @@ const MessageList = ({
                         {operation.type !== "delete" && <pre><span className="chat-diff-heading">Original</span>{(originalFiles?.get(operation.path) || "").split("\n").map((line, lineIndex) => <span className="chat-diff-old" key={`o-${lineIndex}`}>− {line}{"\n"}</span>)}<span className="chat-diff-heading">Proposed</span>{(operation.content || "").split("\n").map((line, lineIndex) => <span className="chat-diff-new" key={`n-${lineIndex}`}>+ {line}{"\n"}</span>)}</pre>}
                         {operation.type === "delete" && <p className="chat-project-delete-warning">This file will be deleted only after approval.</p>}
                     </details>)}
-                    <button type="button" disabled={!selectedProjectOperations.length || projectBusy} onClick={() => onApplyProjectPlan?.(selectedProjectOperations)}>Approve and apply selected</button>
+                    <div className="chat-project-plan-actions">
+                        <button type="button" disabled={!selectedProjectOperations.length || projectBusy} onClick={() => onApplyProjectPlan?.(selectedProjectOperations)}>Approve and apply selected</button>
+                        <button type="button" className="chat-project-reject" disabled={projectBusy} onClick={onRejectProjectPlan}>Reject changes</button>
+                    </div>
                 </section>}
 
                 {messages.map((message, index) => (

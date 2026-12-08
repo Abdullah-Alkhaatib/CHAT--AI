@@ -10,6 +10,7 @@ type BrowserFileHandle = { kind: "file"; name: string; getFile(): Promise<File>;
 type BrowserDirectoryHandle = { kind: "directory"; name: string; values(): AsyncIterable<BrowserDirectoryHandle | BrowserFileHandle>; getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<BrowserDirectoryHandle>; getFileHandle(name: string, options?: { create?: boolean }): Promise<BrowserFileHandle>; removeEntry(name: string): Promise<void>; queryPermission(options: { mode: "read" | "readwrite" }): Promise<PermissionState>; requestPermission(options: { mode: "read" | "readwrite" }): Promise<PermissionState> };
 type ProjectOperation = { type: "create" | "update" | "delete"; path: string; content?: string; explanation?: string };
 type ProjectFile = { path: string; content: string };
+type AppliedProjectChange = { operation: ProjectOperation; originalContent?: string };
 const ignoredDirectories = new Set([".git", "node_modules", "dist", "build", "coverage", ".next", ".turbo", "vendor"]);
 const sourceExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".json", ".html", ".css", ".scss", ".md", ".py", ".java", ".go", ".rs", ".cs", ".php", ".rb", ".vue", ".svelte", ".xml", ".yaml", ".yml", ".toml", ".sql", ".sh", ".txt"]);
 const sensitivePath = (path: string) => /(^|\/)\.env(?:\.|$)/i.test(path) || /(^|\/)(secrets?|credentials?)(\/|\.|$)/i.test(path) || /\.(pem|key|p12|pfx)$/i.test(path) || /(secret|credential)/i.test(path.split("/").pop() || "");
@@ -67,6 +68,7 @@ const ChatLayout = () => {
     const [projectBusy, setProjectBusy] = useState(false);
     const [projectPlan, setProjectPlan] = useState<ProjectOperation[]>([]);
     const [originalFiles, setOriginalFiles] = useState<Map<string, string>>(new Map());
+    const [appliedProjectChanges, setAppliedProjectChanges] = useState<AppliedProjectChange[] | null>(null);
     const {
         user,
         messages,
@@ -99,6 +101,7 @@ const ChatLayout = () => {
         setProjectFiles([]);
         setOriginalFiles(new Map());
         setProjectPlan([]);
+        setAppliedProjectChanges(null);
         setProjectStatus("Project folder removed from this chat. Your files were not deleted.");
     };
 
@@ -120,28 +123,37 @@ const ChatLayout = () => {
                 for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
                 originals.set(item.path, await (await (await directory.getFileHandle(parts[parts.length - 1])).getFile()).text());
             }
-            setProject(handle); setProjectFiles(files); setOriginalFiles(originals); setProjectPlan([]);
+            setProject(handle); setProjectFiles(files); setOriginalFiles(originals); setProjectPlan([]); setAppliedProjectChanges(null);
             setProjectStatus(`${files.length} source files restored from ${handle.name}.`);
         } catch { setProject(null); setProjectStatus("Project folder is saved. Choose it again to restore access."); }
     };
 
     const startNewChat = () => {
+        if (appliedProjectChanges) {
+            setProjectStatus("Keep or undo the current project changes before starting a new chat.");
+            return;
+        }
         void removeProjectHandle(null);
-        setProject(null); setProjectFiles([]); setOriginalFiles(new Map()); setProjectPlan([]);
+        setProject(null); setProjectFiles([]); setOriginalFiles(new Map()); setProjectPlan([]); setAppliedProjectChanges(null);
         setProjectStatus("");
         handleNewChat();
     };
 
     const selectChat = (chatId: string) => {
+        if (appliedProjectChanges) {
+            setProjectStatus("Keep or undo the current project changes before switching chats.");
+            return;
+        }
         void restoreProject(chatId);
         handleSelectChat(chatId);
     };
 
     const chooseProject = async () => {
+        if (appliedProjectChanges) { setProjectStatus("Keep or undo the current project changes before changing folders."); return; }
         if (!window.showDirectoryPicker) { setProjectStatus("Project folders require Chrome or Edge on localhost or HTTPS."); return; }
         try {
             const handle = await window.showDirectoryPicker({ mode: "read" });
-            setProject(handle); setProjectPlan([]); setProjectStatus(`Reading ${handle.name}…`);
+            setProject(handle); setProjectPlan([]); setAppliedProjectChanges(null); setProjectStatus(`Reading ${handle.name}…`);
             try { await saveProjectHandle(handle, activeChatId || null); } catch { /* Browser may not support persistent directory handles. */ }
             const files = await readProjectFiles(handle); setProjectFiles(files);
             const originals = new Map<string, string>();
@@ -160,6 +172,7 @@ const ChatLayout = () => {
     const requestProjectPlan = async (instruction: string, images: File[] = []) => {
         const task = instruction.trim() || (images.length ? "Analyze the attached image and use it as a visual reference for the project." : "");
         if (!project || !accessToken || !task) { setProjectStatus("Choose a folder and enter a coding task first."); return; }
+        if (appliedProjectChanges) { setProjectStatus("Keep or undo the current project changes before requesting another plan."); return; }
         setProjectBusy(true); setProjectStatus("Analyzing project…"); setProjectPlan([]);
         let codingChatId: string | undefined;
         try {
@@ -193,11 +206,18 @@ const ChatLayout = () => {
         finally { setProjectBusy(false); }
     };
 
+    const rejectProjectPlan = () => {
+        if (!projectPlan.length || projectBusy) return;
+        setProjectPlan([]);
+        setProjectStatus("Proposed changes rejected. Your project files were not changed.");
+    };
+
     const applyProjectPlan = async (selected: number[]) => {
         if (!project || !selected.length) return;
         const operationsToApply = selected.map((index) => projectPlan[index]).filter((operation): operation is ProjectOperation => Boolean(operation));
+        if (appliedProjectChanges) { setProjectStatus("Keep or undo the previous changes before applying another plan."); return; }
         const deletes = operationsToApply.filter((operation) => operation.type === "delete");
-        if (!window.confirm(`Apply ${operationsToApply.length} selected changes to ${project.name}?`)) return;
+        if (!window.confirm(`Apply ${operationsToApply.length} selected changes to ${project.name}? You can undo them from this chat afterward.`)) return;
         if (deletes.length && !window.confirm(`This plan deletes ${deletes.length} file(s). Confirm permanent deletion?`)) return;
         setProjectBusy(true);
         try {
@@ -230,6 +250,7 @@ const ChatLayout = () => {
                 }
                 prepared.push({ operation, parts });
             }
+            const changesToUndo: AppliedProjectChange[] = prepared.map(({ operation }) => ({ operation, originalContent: operation.type === "create" ? undefined : originalFiles.get(operation.path) }));
             for (const { operation, parts } of prepared) {
                 let directory = project;
                 for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part, { create: operation.type === "create" });
@@ -240,8 +261,58 @@ const ChatLayout = () => {
             }
             const refreshed = await readProjectFiles(project); const originals = new Map<string, string>();
             for (const item of refreshed) { const parts = item.path.split("/"); let directory = project; for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part); originals.set(item.path, await (await (await directory.getFileHandle(parts[parts.length - 1])).getFile()).text()); }
-            setProjectFiles(refreshed); setOriginalFiles(originals); setProjectPlan([]); setProjectStatus("Approved changes applied to your selected project. Open this same folder in VS Code to see the files.");
+            setProjectFiles(refreshed); setOriginalFiles(originals); setProjectPlan([]); setAppliedProjectChanges(changesToUndo); setProjectStatus("Changes are in your project and visible in VS Code. Choose Keep to finish or Undo to restore the previous files.");
         } catch (error) { setProjectStatus(error instanceof Error ? error.message : "Could not apply changes."); }
+        finally { setProjectBusy(false); }
+    };
+
+    const finishProjectChanges = () => {
+        if (!appliedProjectChanges || projectBusy) return;
+        setAppliedProjectChanges(null);
+        setProjectStatus("Changes kept in your project. They remain available in VS Code.");
+    };
+
+    const undoProjectChanges = async () => {
+        if (!project || !appliedProjectChanges || projectBusy) return;
+        if (!window.confirm("Undo these changes in the selected project? Files changed since applying will be left untouched.")) return;
+        setProjectBusy(true);
+        try {
+            const permission = await project.queryPermission({ mode: "readwrite" }) === "granted" ? "granted" : await project.requestPermission({ mode: "readwrite" });
+            if (permission !== "granted") { setProjectStatus("Write permission was not granted. Changes were not undone."); return; }
+            const paths = appliedProjectChanges.map(({ operation }) => operation.path.replace(/\\/g, "/").toLowerCase());
+            if (new Set(paths).size !== paths.length) throw new Error("Undo stopped: duplicate paths were found. No files were changed.");
+            const prepared: Array<{ change: AppliedProjectChange; parts: string[] }> = [];
+            for (const change of appliedProjectChanges) {
+                const { operation } = change;
+                const parts = operation.path.replace(/\\/g, "/").split("/");
+                if (parts.some((part) => !part || part === "." || part === ".." || ignoredDirectories.has(part.toLowerCase())) || sensitivePath(operation.path)) throw new Error(`Undo blocked for unsafe path: ${operation.path}`);
+                let directory = project;
+                for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
+                const filename = parts[parts.length - 1];
+                if (operation.type === "create") {
+                    const file = await (await directory.getFileHandle(filename)).getFile();
+                    if (await file.text() !== (operation.content || "")) throw new Error(`Undo stopped: ${operation.path} changed after applying. No files were undone.`);
+                } else if (operation.type === "delete") {
+                    try { await directory.getFileHandle(filename); throw new Error(`Undo stopped: ${operation.path} now exists. No files were undone.`); }
+                    catch (error) { if (error instanceof Error && error.message.startsWith("Undo stopped:")) throw error; if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error; }
+                } else {
+                    const file = await (await directory.getFileHandle(filename)).getFile();
+                    if (await file.text() !== (operation.content || "")) throw new Error(`Undo stopped: ${operation.path} changed after applying. No files were undone.`);
+                }
+                prepared.push({ change, parts });
+            }
+            for (const { change, parts } of prepared) {
+                let directory = project;
+                for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part, { create: change.operation.type === "delete" });
+                const filename = parts[parts.length - 1];
+                if (change.operation.type === "create") { await directory.removeEntry(filename); continue; }
+                const file = await directory.getFileHandle(filename, { create: change.operation.type === "delete" });
+                const writable = await file.createWritable(); await writable.write(change.originalContent || ""); await writable.close();
+            }
+            const refreshed = await readProjectFiles(project); const originals = new Map<string, string>();
+            for (const item of refreshed) { const parts = item.path.split("/"); let directory = project; for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part); originals.set(item.path, await (await (await directory.getFileHandle(parts[parts.length - 1])).getFile()).text()); }
+            setProjectFiles(refreshed); setOriginalFiles(originals); setAppliedProjectChanges(null); setProjectStatus("Changes undone. The original project files have been restored.");
+        } catch (error) { setProjectStatus(error instanceof Error ? error.message : "Could not undo project changes."); }
         finally { setProjectBusy(false); }
     };
 
@@ -286,6 +357,10 @@ const ChatLayout = () => {
                 onChooseProject={() => void chooseProject()}
                 onCreateProjectPlan={(instruction, images) => void requestProjectPlan(instruction, images)}
                 onApplyProjectPlan={(selected) => void applyProjectPlan(selected)}
+                onRejectProjectPlan={rejectProjectPlan}
+                appliedProjectChanges={Boolean(appliedProjectChanges)}
+                onKeepProjectChanges={finishProjectChanges}
+                onUndoProjectChanges={() => void undoProjectChanges()}
             />
         </div>
     );
