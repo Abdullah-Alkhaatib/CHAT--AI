@@ -18,6 +18,10 @@ interface ChatInputProps {
     ) => void;
     onStop?: () => void;
     sending: boolean;
+    onChooseProject?: () => void;
+    projectSelected?: boolean;
+    projectBusy?: boolean;
+    onCreateProjectPlan?: (instruction: string, images: File[]) => void;
 }
 
 interface SelectedImage {
@@ -39,10 +43,15 @@ const ChatInput = ({
     onSend,
     onStop,
     sending,
+    onChooseProject,
+    projectSelected = false,
+    projectBusy = false,
+    onCreateProjectPlan,
 }: ChatInputProps) => {
     const [prompt, setPrompt] = useState("");
     const [images, setImages] = useState<SelectedImage[]>([]);
     const [files, setFiles] = useState<File[]>([]);
+    const [showAttachMenu, setShowAttachMenu] = useState(false);
 
     const imagesRef = useRef<SelectedImage[]>([]);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -81,7 +90,7 @@ const ChatInput = ({
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        if (sending) return;
+        if (sending || projectBusy) return;
 
         if (
             !prompt.trim() &&
@@ -91,11 +100,18 @@ const ChatInput = ({
             return;
         }
 
-        onSend(
-            prompt,
-            images.map((image) => image.file),
-            files
-        );
+        if (projectSelected && onCreateProjectPlan) {
+            onCreateProjectPlan(
+                prompt.trim() || (images.length ? "Use the attached image as a visual reference for the project changes." : ""),
+                images.map((image) => image.file)
+            );
+        } else {
+            onSend(
+                prompt,
+                images.map((image) => image.file),
+                files
+            );
+        }
 
         setPrompt("");
         setImages([]);
@@ -117,6 +133,7 @@ const ChatInput = ({
 
             if (
                 !sending &&
+                !projectBusy &&
                 (
                     prompt.trim() ||
                     images.length > 0 ||
@@ -309,26 +326,31 @@ const ChatInput = ({
                     onChange={handleFileChange}
                 />
 
-                <button
-                    type="button"
-                    className="chat-input-attach-button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={sending}
-                    aria-label="Attach images or files"
-                >
-                    +
-                </button>
+                <div className="chat-input-attach-menu-wrap">
+                    <button
+                        type="button"
+                        className="chat-input-attach-button"
+                        onClick={() => setShowAttachMenu((open) => !open)}
+                        disabled={sending || projectBusy}
+                        aria-label="Attach or choose project"
+                        aria-expanded={showAttachMenu}
+                    >+</button>
+                    {showAttachMenu && <div className="chat-input-attach-menu">
+                        <button type="button" onClick={() => { setShowAttachMenu(false); fileInputRef.current?.click(); }}>Attach files or images</button>
+                        {onChooseProject && <button type="button" onClick={() => { setShowAttachMenu(false); onChooseProject(); }}>Choose project folder</button>}
+                    </div>}
+                </div>
 
                 <textarea
                     ref={textareaRef}
                     className="chat-input"
-                    placeholder="Message AI..."
+                    placeholder={projectSelected ? "Describe a project change…" : "Message AI..."}
                     rows={1}
                     value={prompt}
                     onChange={(event) => setPrompt(event.target.value)}
                     onKeyDown={handleKeyDown}
                     onPaste={handlePasteImages}
-                    disabled={sending}
+                    disabled={sending || projectBusy}
                 />
 
                 <button
@@ -343,16 +365,13 @@ const ChatInput = ({
                     }}
                     disabled={
                         !sending &&
+                        !projectBusy &&
                         !prompt.trim() &&
                         images.length === 0 &&
                         files.length === 0
                     }
                 >
-                    {sending ? (
-                        <span className="chat-input-stop-icon"></span>
-                    ) : (
-                        "↑"
-                    )}
+                    {sending ? <span className="chat-input-stop-icon"></span> : projectBusy ? "…" : "↑"}
                 </button>
             </form>
 

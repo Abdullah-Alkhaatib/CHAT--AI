@@ -15,6 +15,15 @@ interface ChatMainProps {
     onCloseSidebar: () => void;
     onSend: (prompt: string, images: File[], files: File[]) => void;
     onStop: () => void;
+    projectName?: string | null;
+    projectStatus?: string;
+    onChooseProject?: () => void;
+    onClearProject?: () => void;
+    projectPlan?: Array<{ type: "create" | "update" | "delete"; path: string; content?: string; explanation?: string }>;
+    projectBusy?: boolean;
+    originalFiles?: Map<string, string>;
+    onCreateProjectPlan?: (instruction: string, images: File[]) => void;
+    onApplyProjectPlan?: (selected: number[]) => void;
 }
 
 const ChatMain = ({
@@ -27,6 +36,15 @@ const ChatMain = ({
     onCloseSidebar,
     onSend,
     onStop,
+    projectName,
+    projectStatus,
+    onChooseProject,
+    onClearProject,
+    projectPlan,
+    projectBusy,
+    originalFiles,
+    onCreateProjectPlan,
+    onApplyProjectPlan,
 }: ChatMainProps) => (
     <>
         {sidebarOpen && (
@@ -72,11 +90,24 @@ const ChatMain = ({
                 messages={messages}
                 loading={loading}
                 sending={sending}
+                projectName={projectName}
+                projectStatus={projectStatus}
+                onChooseProject={onChooseProject}
+                onClearProject={onClearProject}
+                projectPlan={projectPlan}
+                projectBusy={projectBusy}
+                originalFiles={originalFiles}
+                onCreateProjectPlan={onCreateProjectPlan}
+                onApplyProjectPlan={onApplyProjectPlan}
             />
             <ChatInput
                 onSend={onSend}
                 onStop={onStop}
                 sending={sending}
+                onChooseProject={onChooseProject}
+                projectSelected={Boolean(projectName)}
+                projectBusy={projectBusy}
+                onCreateProjectPlan={onCreateProjectPlan}
             />
         </main>
     </>

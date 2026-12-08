@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "../../../context/AuthContext";
+import api from "../../../services/api";
 import { logoutUser } from "../../../services/auth.service";
 import {
     deleteChat,
@@ -338,6 +339,51 @@ const useChatLayout = () => {
         }
     };
 
+    const recordCodingChat = async (instruction: string, projectName: string, phase: "start" | "complete", summary?: string, chatId?: string, images: File[] = []) => {
+        const previewUrls = phase === "start" ? images.map((image) => URL.createObjectURL(image)) : [];
+        if (phase === "start") {
+            setMessages((current) => [
+                ...current,
+                { role: "user", content: instruction, ...(previewUrls.length ? { images: previewUrls.map((url) => ({ url })) } : {}) },
+                { role: "assistant", content: "Analyzing your project and preparing a reviewable plan…" },
+            ]);
+        }
+        const formData = new FormData();
+        if (chatId || activeChatId) formData.append("chatId", chatId || activeChatId || "");
+        formData.append("instruction", instruction);
+        formData.append("projectName", projectName);
+        formData.append("phase", phase);
+        if (summary) formData.append("summary", summary);
+        if (phase === "start" && images[0]) formData.append("image", images[0]);
+        let response;
+        try {
+            response = await api.post("/coding-agent/record", formData);
+        } catch (error) {
+            if (phase === "start") {
+                setMessages((current) => current.map((message, index) =>
+                    index === current.length - 1 && message.role === "assistant" && message.content === "Analyzing your project and preparing a reviewable plan…"
+                        ? { ...message, content: "Could not save the image or start the project request. Please try again." }
+                        : message
+                ));
+            }
+            previewUrls.forEach((url) => URL.revokeObjectURL(url));
+            throw error;
+        }
+        previewUrls.forEach((url) => URL.revokeObjectURL(url));
+        const data = response.data.data;
+        const newChatId = data.chatId as string;
+        const savedMessages = data.messages as ChatMessage[];
+        const title = (data.title as string) || getChatTitle(savedMessages);
+        setMessages(savedMessages);
+        setActiveChatId(newChatId);
+        localStorage.setItem("activeChatId", newChatId);
+        setChatSessions((previous) => {
+            const updated: ChatSession = { id: newChatId, title, messages: savedMessages };
+            return [updated, ...previous.filter((session) => session.id !== newChatId)];
+        });
+        return newChatId;
+    };
+
     return {
         user,
         messages,
@@ -355,6 +401,7 @@ const useChatLayout = () => {
         handleLogout,
         handleSendMessage,
         handleStop,
+        recordCodingChat,
     };
 };
 

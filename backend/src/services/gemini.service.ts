@@ -94,9 +94,12 @@ export const generateAllResponse = async (
             ? `\n\nThe user attached these files. Read the provided text and answer their request using the file contents. If the question refers to an attachment, treat it as referring to these files.\n${files.map((file) => `\n--- ${file.name} ---\n${file.content}`).join("\n")}`
             : "";
 
+        const languageInstruction = /[\u0600-\u06FF]/.test(prompt)
+            ? "Answer in Arabic, matching the user's Arabic dialect when practical. Do not switch to English unless the user asks."
+            : "Answer in English unless the user is clearly using another language; always match the user's language.";
         const currentParts: any[] = [
             {
-                text: `${prompt || (files.length ? "Please analyze the attached file(s) and summarize the main points." : "Please describe the attached image(s).")}${fileContext}`,
+                text: `${languageInstruction}\n\n${prompt || (files.length ? "Please analyze the attached file(s) and summarize the main points." : "Please describe the attached image(s).")}${fileContext}`,
             },
         ];
 

@@ -6,17 +6,39 @@ import Message from "./Message";
 
 import "./MessageList.css";
 
+interface ProjectOperation { type: "create" | "update" | "delete"; path: string; content?: string; explanation?: string; }
+
 interface MessageListProps {
     messages: ChatMessage[];
     loading: boolean;
     sending: boolean;
+    projectPlan?: ProjectOperation[];
+    projectBusy?: boolean;
+    originalFiles?: Map<string, string>;
+    onCreateProjectPlan?: (instruction: string, images: File[]) => void;
+    onApplyProjectPlan?: (selected: number[]) => void;
+    projectName?: string | null;
+    projectStatus?: string;
+    onChooseProject?: () => void;
+    onClearProject?: () => void;
 }
 
 const MessageList = ({
     messages,
     loading,
     sending,
+    projectName,
+    projectStatus,
+    onChooseProject,
+    onClearProject,
+    projectPlan,
+    projectBusy,
+    originalFiles,
+    onCreateProjectPlan,
+    onApplyProjectPlan,
 }: MessageListProps) => {
+    const [selectedProjectOperations, setSelectedProjectOperations] = useState<number[]>([]);
+    useEffect(() => { setSelectedProjectOperations((projectPlan || []).map((_, index) => index)); }, [projectPlan]);
     const [zoomedImageUrl, setZoomedImageUrl] =
         useState<string | null>(null);
 
@@ -108,8 +130,26 @@ const MessageList = ({
                         <span aria-hidden="true">✦</span>
                         <h2>What’s on your mind?</h2>
                         <p>Ask a question or attach an image to get started.</p>
+                        {onChooseProject && <div className="chat-project-start">
+                            <div className="chat-project-actions"><button type="button" onClick={onChooseProject}>{projectName ? `📁 ${projectName} · Change folder` : "📁 Choose project folder"}</button>{projectName && onClearProject && <button type="button" className="chat-project-remove" onClick={onClearProject} aria-label="Remove project folder from this chat" title="Remove folder from this chat">×</button>}</div>
+                            {projectStatus && <small role="status">{projectStatus}</small>}
+                            {projectName && <small>Describe a project change in the message box below.</small>}
+                        </div>}
                     </div>
                 )}
+
+                {!!messages.length && onChooseProject && <div className="chat-project-toolbar"><span>{projectName ? `📁 ${projectName}` : "Coding agent"}</span><button type="button" onClick={onChooseProject}>{projectName ? "Change folder" : "Choose project folder"}</button>{projectName && onClearProject && <button type="button" className="chat-project-remove" onClick={onClearProject} aria-label="Remove project folder from this chat" title="Remove folder from this chat">×</button>}{projectStatus && <small role="status">{projectStatus}</small>}</div>}
+
+                {projectPlan && projectPlan.length > 0 && <section className="chat-project-plan">
+                    <h3>Review proposed changes <small>{selectedProjectOperations.length}/{projectPlan.length} selected</small></h3>
+                    {projectPlan.map((operation, index) => <details key={`${operation.path}-${index}`} open={index === 0}>
+                        <summary><input type="checkbox" checked={selectedProjectOperations.includes(index)} onChange={() => setSelectedProjectOperations((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index])} /><span className={`chat-project-op ${operation.type}`}>{operation.type}</span><code>{operation.path}</code></summary>
+                        <p>{operation.explanation}</p>
+                        {operation.type !== "delete" && <pre><span className="chat-diff-heading">Original</span>{(originalFiles?.get(operation.path) || "").split("\n").map((line, lineIndex) => <span className="chat-diff-old" key={`o-${lineIndex}`}>− {line}{"\n"}</span>)}<span className="chat-diff-heading">Proposed</span>{(operation.content || "").split("\n").map((line, lineIndex) => <span className="chat-diff-new" key={`n-${lineIndex}`}>+ {line}{"\n"}</span>)}</pre>}
+                        {operation.type === "delete" && <p className="chat-project-delete-warning">This file will be deleted only after approval.</p>}
+                    </details>)}
+                    <button type="button" disabled={!selectedProjectOperations.length || projectBusy} onClick={() => onApplyProjectPlan?.(selectedProjectOperations)}>Approve and apply selected</button>
+                </section>}
 
                 {messages.map((message, index) => (
                     <Message
