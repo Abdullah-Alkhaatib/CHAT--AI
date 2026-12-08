@@ -107,8 +107,8 @@ const Message = ({
     return (
         <div
             className={`message ${message.role === "user"
-                    ? "message-user"
-                    : "message-assistant"
+                ? "message-user"
+                : "message-assistant"
                 } ${isNew ? "message-new" : ""}`}
         >
 

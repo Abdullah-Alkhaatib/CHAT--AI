@@ -21,6 +21,8 @@ interface ChatInputProps {
     onChooseProject?: () => void;
     projectSelected?: boolean;
     projectBusy?: boolean;
+    projectPlanning?: boolean;
+    onStopProjectPlan?: () => void;
     onCreateProjectPlan?: (instruction: string, images: File[]) => void;
 }
 
@@ -46,6 +48,8 @@ const ChatInput = ({
     onChooseProject,
     projectSelected = false,
     projectBusy = false,
+    projectPlanning = false,
+    onStopProjectPlan,
     onCreateProjectPlan,
 }: ChatInputProps) => {
     const [prompt, setPrompt] = useState("");
@@ -354,11 +358,14 @@ const ChatInput = ({
                 />
 
                 <button
-                    type={sending ? "button" : "submit"}
-                    className={`chat-input-send-button ${sending ? "is-sending" : ""
+                    type={sending || projectPlanning ? "button" : "submit"}
+                    className={`chat-input-send-button ${sending || projectPlanning ? "is-sending" : ""
                         }`}
                     onClick={(event) => {
-                        if (sending && onStop) {
+                        if (projectPlanning && onStopProjectPlan) {
+                            event.preventDefault();
+                            onStopProjectPlan();
+                        } else if (sending && onStop) {
                             event.preventDefault();
                             onStop();
                         }
@@ -366,12 +373,13 @@ const ChatInput = ({
                     disabled={
                         !sending &&
                         !projectBusy &&
+                        !projectPlanning &&
                         !prompt.trim() &&
                         images.length === 0 &&
                         files.length === 0
                     }
                 >
-                    {sending ? <span className="chat-input-stop-icon"></span> : projectBusy ? "…" : "↑"}
+                    {sending || projectPlanning ? <span className="chat-input-stop-icon"></span> : projectBusy ? "…" : "↑"}
                 </button>
             </form>
 

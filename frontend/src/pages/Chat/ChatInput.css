@@ -363,4 +363,40 @@
 .chat-input-send-button:not(.is-sending):hover {
     background: #decfff;
 }
-.chat-input-attach-menu-wrap{position:relative;display:flex;align-items:center}.chat-input-attach-menu{position:absolute;left:0;bottom:calc(100% + 10px);z-index:30;display:flex;flex-direction:column;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 12px 36px rgba(0,0,0,.35)}.chat-input-attach-menu button{border:0;border-radius:8px;padding:10px 12px;text-align:left;color:var(--ink);background:transparent;cursor:pointer;white-space:nowrap}.chat-input-attach-menu button:hover{background:var(--tint);color:var(--accent)}
+
+.chat-input-attach-menu-wrap {
+    position: relative;
+    display: flex;
+    align-items: center
+}
+
+.chat-input-attach-menu {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 10px);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    min-width: 190px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .35)
+}
+
+.chat-input-attach-menu button {
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: left;
+    color: var(--ink);
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap
+}
+
+.chat-input-attach-menu button:hover {
+    background: var(--tint);
+    color: var(--accent)
+}

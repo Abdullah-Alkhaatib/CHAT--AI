@@ -21,6 +21,8 @@ interface ChatMainProps {
     onClearProject?: () => void;
     projectPlan?: Array<{ type: "create" | "update" | "delete"; path: string; content?: string; explanation?: string }>;
     projectBusy?: boolean;
+    projectPlanning?: boolean;
+    onStopProjectPlan?: () => void;
     originalFiles?: Map<string, string>;
     onCreateProjectPlan?: (instruction: string, images: File[]) => void;
     onApplyProjectPlan?: (selected: number[]) => void;
@@ -28,6 +30,9 @@ interface ChatMainProps {
     appliedProjectChanges?: boolean;
     onKeepProjectChanges?: () => void;
     onUndoProjectChanges?: () => void;
+    projectConfirmation?: { title: string; message: string; confirmLabel: string; destructive?: boolean } | null;
+    onConfirmProjectAction?: () => void;
+    onCancelProjectAction?: () => void;
 }
 
 const ChatMain = ({
@@ -46,6 +51,8 @@ const ChatMain = ({
     onClearProject,
     projectPlan,
     projectBusy,
+    projectPlanning,
+    onStopProjectPlan,
     originalFiles,
     onCreateProjectPlan,
     onApplyProjectPlan,
@@ -53,6 +60,9 @@ const ChatMain = ({
     appliedProjectChanges,
     onKeepProjectChanges,
     onUndoProjectChanges,
+    projectConfirmation,
+    onConfirmProjectAction,
+    onCancelProjectAction,
 }: ChatMainProps) => (
     <>
         {sidebarOpen && (
@@ -104,6 +114,8 @@ const ChatMain = ({
                 onClearProject={onClearProject}
                 projectPlan={projectPlan}
                 projectBusy={projectBusy}
+                projectPlanning={projectPlanning}
+                onStopProjectPlan={onStopProjectPlan}
                 originalFiles={originalFiles}
                 onCreateProjectPlan={onCreateProjectPlan}
                 onApplyProjectPlan={onApplyProjectPlan}
@@ -111,6 +123,9 @@ const ChatMain = ({
                 appliedProjectChanges={appliedProjectChanges}
                 onKeepProjectChanges={onKeepProjectChanges}
                 onUndoProjectChanges={onUndoProjectChanges}
+                projectConfirmation={projectConfirmation}
+                onConfirmProjectAction={onConfirmProjectAction}
+                onCancelProjectAction={onCancelProjectAction}
             />
             <ChatInput
                 onSend={onSend}
@@ -119,6 +134,8 @@ const ChatMain = ({
                 onChooseProject={onChooseProject}
                 projectSelected={Boolean(projectName)}
                 projectBusy={projectBusy}
+                projectPlanning={projectPlanning}
+                onStopProjectPlan={onStopProjectPlan}
                 onCreateProjectPlan={onCreateProjectPlan}
             />
         </main>
