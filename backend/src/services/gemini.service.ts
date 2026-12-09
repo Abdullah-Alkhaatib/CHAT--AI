@@ -71,7 +71,9 @@ export const generateAllResponse = async (
             role: message.role === "assistant" ? "model" : "user",
             parts: [
                 {
-                    text: message.content,
+                    text:
+                        message.content ||
+                        "The user sent an attachment without accompanying text.",
                 },
             ],
         }));

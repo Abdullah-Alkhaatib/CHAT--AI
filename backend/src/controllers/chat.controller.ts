@@ -23,17 +23,19 @@ export const chat = async (req: AuthRequest, res: Response) => {
     }[] = [];
 
     try {
-        const { prompt, chatId } = req.body; // استقبلنا الـ chatId عشان نعرف أي شات عم نحكي فيه
+        const { chatId } = req.body; // استقبلنا الـ chatId عشان نعرف أي شات عم نحكي فيه
+        const prompt =
+            typeof req.body.prompt === "string" ? req.body.prompt : "";
         const uploadedFiles = req.files as {
             [fieldname: string]: Express.Multer.File[];
         };
         const images = uploadedFiles?.image || [];
         const files = uploadedFiles?.file || [];
 
-        if (!prompt || typeof prompt !== "string") {
+        if (!prompt.trim() && images.length === 0 && files.length === 0) {
             return res.status(400).json({
                 success: false,
-                message: "Prompt is required",
+                message: "A prompt or attachment is required",
             });
         }
 
@@ -128,7 +130,13 @@ export const chat = async (req: AuthRequest, res: Response) => {
         if (isNewChat && generated.title) {
             chatDoc.title = generated.title;
         } else if (isNewChat) {
-            chatDoc.title = prompt.trim().slice(0, 60);
+            chatDoc.title =
+                prompt.trim().slice(0, 60) ||
+                (images.length > 0 && files.length > 0
+                    ? "Image and file question"
+                    : images.length > 0
+                        ? "Image question"
+                        : "File analysis");
         }
 
         // حفظ رسالة المستخدم

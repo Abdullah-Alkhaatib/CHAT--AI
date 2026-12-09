@@ -87,7 +87,12 @@ const chatMessageSchema: Schema<IChatMessage> = new Schema(
         },
         content: {
             type: String,
-            required: true,
+            required: function (this: IChatMessage) {
+                return (
+                    this.role === "assistant" ||
+                    (!this.images?.length && !this.files?.length)
+                );
+            },
             trim: true,
         },
         images: {
